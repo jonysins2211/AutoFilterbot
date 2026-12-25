@@ -430,7 +430,7 @@ def _anti_bypass_url():
     # ANTI_BYPASS_URL hosting config; empty value disables anti-bypass
     # and verification falls back to the direct shortener link.
     return os.environ.get(
-        "ANTI_BYPASS_URL", "https://movie-loverz-anti-bypass.vercel.app"
+        "ANTI_BYPASS_URL", "https://movie-loverz-anti-bypass.jonysins11220.workers.dev"
     ).strip().rstrip("/")
 
 
