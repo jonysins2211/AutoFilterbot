@@ -440,6 +440,10 @@ async def _anti_bypass_shortlink(api, site, link):
     The service shortens the verify target with the bot's own shortener
     (site + api from bot settings) and checks completion at the last
     step, so a bypassed link never reaches the verify target.
+    The user must open mainLink first (Step 1): it records completion
+    and redirects to the shortened link, whose final page rejects
+    anyone who skipped Step 1 with 403. Returning shortenedLink
+    directly skips Step 1 and always fails at the final page.
     The shortener API key is sent to the service only, never logged.
     """
     base = _anti_bypass_url()
@@ -458,11 +462,11 @@ async def _anti_bypass_shortlink(api, site, link):
     nested = data.get("data") if isinstance(data, dict) else None
     for source in (nested, data):
         if isinstance(source, dict):
-            for key in ("shortenedLink", "shortened_link", "shortLink", "short_url"):
+            for key in ("mainLink", "main_link"):
                 value = source.get(key)
                 if isinstance(value, str) and value.startswith(("http://", "https://")):
                     return value
-    raise ValueError("no shortened link in anti-bypass response")
+    raise ValueError("no main link in anti-bypass response")
 
 
 async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shortener=False):
