@@ -489,7 +489,15 @@ async def _anti_bypass_shortlink(api, site, link):
     base = _anti_bypass_url()
     if not base or not api or not site:
         raise ValueError("anti-bypass not configured")
-    payload = {"url": link, "api": api, "site": site, "wait": 10}
+    # Bot verify links are one-time and expire (default 30 minutes,
+    # VERIFY_LINK_EXPIRE_MINUTES in hosting config). Admin external
+    # protected links stay unlimited on the anti-bypass service.
+    try:
+        expire_minutes = max(1, int(os.environ.get("VERIFY_LINK_EXPIRE_MINUTES", "30")))
+    except ValueError:
+        expire_minutes = 30
+    payload = {"url": link, "api": api, "site": site, "wait": 10,
+               "oneTime": True, "expireMinutes": expire_minutes}
     _ensure_anti_bypass_warm(base)
     session = _get_anti_bypass_session()
     async with session.post(f"{base}/api/getlink", json=payload) as response:
