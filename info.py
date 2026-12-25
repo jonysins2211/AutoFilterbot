@@ -212,19 +212,19 @@ TUTORIAL_2 = environ.get("TUTORIAL_2", "https://t.me/ML_FILES/37")
 TUTORIAL_3 = environ.get("TUTORIAL_3", "https://t.me/ML_FILES/37")
 
 # Primary Shortener
-SHORTENER_WEBSITE = environ.get("SHORTENER_WEBSITE", "Liteshort.com")
-SHORTENER_API = environ.get("SHORTENER_API", "a78d35de43daf72a9e4a5b6c01b91a89da57aff5")
+SHORTENER_WEBSITE = environ.get("SHORTENER_WEBSITE", "vplink.in")
+SHORTENER_API = environ.get("SHORTENER_API", "a99e78413f2e12d19b4b4c5236e28c43982fb9dc")
 
 # Secondary Shortener
-SHORTENER_WEBSITE2 = environ.get("SHORTENER_WEBSITE2", "lightshort.com")
-SHORTENER_API2 = environ.get("SHORTENER_API2", "a78d35de43daf72a9e4a5b6c01b91a89da57aff5")
+SHORTENER_WEBSITE2 = environ.get("SHORTENER_WEBSITE2", "vplink.in")
+SHORTENER_API2 = environ.get("SHORTENER_API2", "a99e78413f2e12d19b4b4c5236e28c43982fb9dc")
 
 # Tertiary Shortener
-SHORTENER_WEBSITE3 = environ.get("SHORTENER_WEBSITE3", "lightshort.com")
-SHORTENER_API3 = environ.get("SHORTENER_API3", "a78d35de43daf72a9e4a5b6c01b91a89da57aff5")
+SHORTENER_WEBSITE3 = environ.get("SHORTENER_WEBSITE3", "vplink.in")
+SHORTENER_API3 = environ.get("SHORTENER_API3", "a99e78413f2e12d19b4b4c5236e28c43982fb9dc")
 
 # Verification Time Gaps (in seconds)
-TWO_VERIFY_GAP = int(environ.get('TWO_VERIFY_GAP', "1200"))       # 20 minutes
+TWO_VERIFY_GAP = int(environ.get('TWO_VERIFY_GAP', "48200"))       # 20 minutes
 THREE_VERIFY_GAP = int(environ.get('THREE_VERIFY_GAP', "54000"))   # 15 hours
 
 
