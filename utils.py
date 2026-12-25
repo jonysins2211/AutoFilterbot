@@ -434,6 +434,45 @@ def _anti_bypass_url():
     ).strip().rstrip("/")
 
 
+# One shared session: reusing the TLS connection saves the handshake
+# on every verify link. A light warm-up ping keeps the serverless
+# anti-bypass service (and its Mongo connection) warm, so link
+# generation stays near its warm time instead of cold-start time.
+_anti_bypass_session = None
+_anti_bypass_warm_task = None
+
+
+def _get_anti_bypass_session():
+    global _anti_bypass_session
+    if _anti_bypass_session is None or _anti_bypass_session.closed:
+        connector = aiohttp.TCPConnector(
+            limit=20, keepalive_timeout=300, ttl_dns_cache=300
+        )
+        _anti_bypass_session = aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=8, connect=3),
+            connector=connector,
+        )
+    return _anti_bypass_session
+
+
+async def _anti_bypass_warm_loop(base):
+    while True:
+        await asyncio.sleep(240)
+        try:
+            async with _get_anti_bypass_session().get(base + "/") as response:
+                await response.read()
+        except Exception:
+            pass
+
+
+def _ensure_anti_bypass_warm(base):
+    global _anti_bypass_warm_task
+    if _anti_bypass_warm_task is None or _anti_bypass_warm_task.done():
+        _anti_bypass_warm_task = asyncio.ensure_future(
+            _anti_bypass_warm_loop(base)
+        )
+
+
 async def _anti_bypass_shortlink(api, site, link):
     """Create a bypass-protected shortlink via the anti-bypass service.
 
@@ -450,12 +489,12 @@ async def _anti_bypass_shortlink(api, site, link):
     if not base or not api or not site:
         raise ValueError("anti-bypass not configured")
     payload = {"url": link, "api": api, "site": site, "wait": 10}
-    timeout = aiohttp.ClientTimeout(total=20)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(f"{base}/api/getlink", json=payload) as response:
-            body = (await response.text())[:8192]
-            if response.status >= 400:
-                raise ValueError(f"anti-bypass HTTP {response.status}")
+    _ensure_anti_bypass_warm(base)
+    session = _get_anti_bypass_session()
+    async with session.post(f"{base}/api/getlink", json=payload) as response:
+        body = (await response.text())[:8192]
+        if response.status >= 400:
+            raise ValueError(f"anti-bypass HTTP {response.status}")
     data = json.loads(body)
     if isinstance(data, dict) and data.get("success") is False:
         raise ValueError("anti-bypass rejected the link")
