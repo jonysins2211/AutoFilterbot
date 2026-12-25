@@ -5,6 +5,8 @@ import os
 import random
 import string
 import secrets
+import json
+import aiohttp
 from info import ULTRA_FAST_MODE, MAX_LIST_ELM, BAD_WORDS, LONG_IMDB_DESCRIPTION, IS_VERIFY, MAX_B_TN, TUTORIAL, TUTORIAL_2, TUTORIAL_3, LOG_CHANNEL, TMDB_ON_SEARCH
 from imdbkit import IMDBKit # pyrefly: ignore 
 import asyncio
@@ -424,40 +426,67 @@ async def get_posterx(query, bulk=False, id=False, file=None):
         'url': details.get('tmdb_url')
     }
     
+def _anti_bypass_url():
+    # ANTI_BYPASS_URL hosting config; empty value disables anti-bypass
+    # and verification falls back to the direct shortener link.
+    return os.environ.get(
+        "ANTI_BYPASS_URL", "https://movie-loverz-anti-bypass.vercel.app"
+    ).strip().rstrip("/")
+
+
+async def _anti_bypass_shortlink(api, site, link):
+    """Create a bypass-protected shortlink via the anti-bypass service.
+
+    The service shortens the verify target with the bot's own shortener
+    (site + api from bot settings) and checks completion at the last
+    step, so a bypassed link never reaches the verify target.
+    The shortener API key is sent to the service only, never logged.
+    """
+    base = _anti_bypass_url()
+    if not base or not api or not site:
+        raise ValueError("anti-bypass not configured")
+    payload = {"url": link, "api": api, "site": site, "wait": 10}
+    timeout = aiohttp.ClientTimeout(total=20)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post(f"{base}/api/getlink", json=payload) as response:
+            body = (await response.text())[:8192]
+            if response.status >= 400:
+                raise ValueError(f"anti-bypass HTTP {response.status}")
+    data = json.loads(body)
+    if isinstance(data, dict) and data.get("success") is False:
+        raise ValueError("anti-bypass rejected the link")
+    nested = data.get("data") if isinstance(data, dict) else None
+    for source in (nested, data):
+        if isinstance(source, dict):
+            for key in ("shortenedLink", "shortened_link", "shortLink", "short_url"):
+                value = source.get(key)
+                if isinstance(value, str) and value.startswith(("http://", "https://")):
+                    return value
+    raise ValueError("no shortened link in anti-bypass response")
+
+
 async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shortener=False):
     settings = await get_settings(grp_id)
-    if is_third_shortener:             
+    if is_third_shortener:
         api, site = settings['api_three'], settings['shortner_three']
     else:
         if is_second_shortener:
             api, site = settings['api_two'], settings['shortner_two']
         else:
             api, site = settings['api'], settings['shortner']
+    # Anti-bypass first: protected link shortened with the bot's own
+    # shortener. Any failure falls back to the direct shortener link
+    # so verification never breaks.
+    try:
+        return await _anti_bypass_shortlink(api, site, link)
+    except Exception as e:
+        logger.warning(f"Anti-bypass failed ({type(e).__name__}), using direct shortlink")
     shortzy = Shortzy(api, site)
     try:
-        link = await shortzy.convert(link)
+        return await shortzy.convert(link)
     except Exception:
-        link = await shortzy.get_quick_link(link)
-    # Test1-style masked shortlink: hide the shortener behind the bot's own /r/ link.
-    # Deliberate deviation from Test1 (which raises on DB failure): fall back to the
-    # direct shortlink so verification never breaks on a masked-link DB error.
-    try:
-        return await create_masked_shortlink(link)
-    except Exception as e:
-        logger.warning(f"Masked shortlink failed, using direct shortlink: {e}")
-        return link
+        return await shortzy.get_quick_link(link)
 
-
-async def create_masked_shortlink(real_url):
-    for _ in range(5):
-        hash_id = secrets.token_hex(16)
-        try:
-            await db.create_masked_link(hash_id, real_url)
-            from info import URL
-            return f"{URL.rstrip('/')}/r/{hash_id}"
-        except DuplicateKeyError:
-            continue
-    raise RuntimeError("Unable to generate a unique masked shortlink token")
 
 async def get_settings(group_id):
     try:
